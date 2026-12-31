@@ -1,166 +1,155 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowDownRight, ArrowUpRight, Check, Plus } from "lucide-react";
+import { Check, Plus, Search } from "lucide-react";
 import { useQuery } from "@apollo/client/react";
-import { GET_QUOTES, GET_HISTORY } from "@/lib/graphql/queries";
-import { KNOWN_SYMBOLS } from "@/lib/data-source";
-import { useAppStore } from "@/lib/store/app-store";
-import { Card, CardContent } from "@/components/ui/card";
+import { Change } from "@/components/change";
+import { Sparkline } from "@/components/chart/sparkline";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { PriceHistoryChart } from "@/components/chart/price-history-chart";
-import { SymbolDetailDialog } from "@/components/symbol-detail-dialog";
+import { useMarketQuotes, type Quote } from "@/hooks/use-market-quotes";
+import { formatPrice } from "@/lib/format";
+import { GET_HISTORY } from "@/lib/graphql/queries";
+import { useAppStore } from "@/lib/store/app-store";
+import { useSymbolDialog } from "@/lib/store/symbol-dialog-store";
+import { SECTORS, SYMBOLS, type SymbolInfo } from "@/lib/symbols";
+import { cn } from "@/lib/utils";
 
-type Quote = {
-  symbol: string;
-  price: number;
-  changePercent: number;
-  error: string | null;
-};
+function MarketCard({ info, quote, mode }: { info: SymbolInfo; quote: Quote; mode: string }) {
+  const inWatchlist = useAppStore((s) => s.watchlist.includes(info.symbol));
+  const addSymbol = useAppStore((s) => s.addSymbol);
+  const open = useSymbolDialog((s) => s.open);
 
-type PricePoint = { timestamp: string; price: number };
-
-function MarketCard({
-  quote,
-  inWatchlist,
-  dataMode,
-  onAdd,
-  onOpen,
-}: {
-  quote: Quote;
-  inWatchlist: boolean;
-  dataMode: string;
-  onAdd: () => void;
-  onOpen: () => void;
-}) {
-  const positive = quote.changePercent >= 0;
-  const Icon = positive ? ArrowUpRight : ArrowDownRight;
-
-  // Skipped entirely for a quote that's already errored - no point
-  // fetching a sparkline for a symbol we know has no data.
-  const { data, loading } = useQuery<{ history: PricePoint[] }, { symbol: string; mode: string; range: string }>(
+  // Skipped for a quote with no price - no point fetching a sparkline for a
+  // symbol we know has no data.
+  const { data } = useQuery<{ history: { price: number }[] }, { symbol: string; mode: string; range: string }>(
     GET_HISTORY,
-    { variables: { symbol: quote.symbol, mode: dataMode, range: "MONTH" }, skip: !!quote.error }
+    { variables: { symbol: info.symbol, mode, range: "MONTH" }, skip: quote.price === 0 }
   );
-  const points = (data?.history ?? []).map((p) => ({ date: new Date(p.timestamp), price: p.price }));
+  const values = (data?.history ?? []).map((p) => p.price);
 
   return (
     <Card>
-      <CardContent className="flex flex-col gap-3 py-4">
-        <div className="flex items-start justify-between">
-          <span className="text-base font-semibold">{quote.symbol}</span>
+      <CardContent className="flex h-full flex-col gap-3">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <span className="block text-base font-semibold">{info.symbol}</span>
+            <span className="block truncate text-muted-foreground">{info.name}</span>
+          </div>
           <Button
             variant={inWatchlist ? "secondary" : "outline"}
             size="sm"
             disabled={inWatchlist}
-            onClick={onAdd}
-            aria-label={inWatchlist ? `${quote.symbol} already in watchlist` : `Add ${quote.symbol} to watchlist`}
+            onClick={() => addSymbol(info.symbol)}
+            aria-label={inWatchlist ? `${info.symbol} already in watchlist` : `Add ${info.symbol} to watchlist`}
           >
-            {inWatchlist ? <Check className="size-3.5" /> : <Plus className="size-3.5" />}
+            {inWatchlist ? <Check aria-hidden="true" /> : <Plus aria-hidden="true" />}
             {inWatchlist ? "Added" : "Add"}
           </Button>
         </div>
-        {quote.error ? (
-          <span className="text-sm text-muted-foreground">Unavailable</span>
+        {quote.price === 0 ? (
+          <span className="text-muted-foreground">Price unavailable</span>
         ) : (
-          // The Add button above is already interactive, and a button can't
-          // legally nest inside another button, so only the open-chart
-          // region gets one - not the whole Card.
-          <Button
-            variant="ghost"
-            onClick={onOpen}
-            className="h-auto w-full flex-col items-stretch justify-start gap-3 p-2 text-left"
+          // Separate from the Add button above: a button can't legally nest
+          // inside another button, so the whole card can't be one.
+          <button
+            onClick={() => open(info.symbol)}
+            aria-label={`Open ${info.symbol} chart`}
+            className="-mx-2 -mb-2 flex flex-col gap-3 rounded-lg p-2 text-left outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <div className="flex items-baseline justify-between">
-              <span className="text-xl font-semibold tabular-nums">${quote.price.toFixed(2)}</span>
-              <span
-                className={`inline-flex items-center gap-0.5 text-sm font-medium ${
-                  positive ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"
-                }`}
-              >
-                <Icon className="size-3.5" aria-hidden="true" />
-                {positive ? "+" : ""}
-                {quote.changePercent.toFixed(2)}%
-              </span>
-            </div>
-            <div className="h-12">
-              {loading || points.length === 0 ? (
-                <Skeleton className="h-full w-full" />
+            <span className="flex w-full items-baseline justify-between gap-2">
+              <span className="text-xl font-semibold tabular-nums">{formatPrice(quote.price)}</span>
+              <Change value={quote.changePercent} />
+            </span>
+            <span className="block h-14 w-full">
+              {values.length > 1 ? (
+                <Sparkline values={values} up={values[values.length - 1] >= values[0]} />
               ) : (
-                <PriceHistoryChart
-                  points={points}
-                  width={220}
-                  height={48}
-                  showAxes={false}
-                  gradientId={`gradient-market-${quote.symbol}`}
-                  color={positive ? "#059669" : "#dc2626"}
-                />
+                <Skeleton className="size-full" />
               )}
-            </div>
-          </Button>
+            </span>
+            <span className="text-xs text-muted-foreground">Past month</span>
+          </button>
         )}
       </CardContent>
     </Card>
   );
 }
 
-export function MarketsGrid() {
-  const watchlist = useAppStore((s) => s.watchlist);
-  const addSymbol = useAppStore((s) => s.addSymbol);
-  const dataMode = useAppStore((s) => s.dataMode);
-  const [openSymbol, setOpenSymbol] = useState<string | null>(null);
+const ALL = "All";
 
-  // Deliberately a separate query from the watchlist's — this browses the
-  // full known universe, not just the symbols the user has already added.
-  // In REAL mode this alone is 8 provider calls (no batch endpoint on the
-  // free tier), so polling is disabled here too - see watchlist-table.tsx.
-  const { data, loading, error } = useQuery<{ quotes: Quote[] }, { symbols: string[]; mode: string }>(
-    GET_QUOTES,
-    { variables: { symbols: KNOWN_SYMBOLS, mode: dataMode }, pollInterval: dataMode === "REAL" ? 0 : 30000 }
+export function MarketsGrid() {
+  const { quotes, symbols, mode, loading, error } = useMarketQuotes();
+  const [search, setSearch] = useState("");
+  const [sector, setSector] = useState<string>(ALL);
+
+  const term = search.trim().toLowerCase();
+  const bySymbol = new Map(quotes.map((q) => [q.symbol, q]));
+  const visible = SYMBOLS.filter(
+    (s) =>
+      symbols.includes(s.symbol) &&
+      (sector === ALL || s.sector === sector) &&
+      (!term || s.symbol.toLowerCase().includes(term) || s.name.toLowerCase().includes(term))
   );
 
-  if (loading && !data) {
+  if (error && quotes.length === 0) {
     return (
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {KNOWN_SYMBOLS.map((s) => (
-          <Skeleton key={s} className="h-28 w-full" />
-        ))}
+      <div className="rounded-xl border border-destructive/50 p-6 text-destructive">
+        Couldn&apos;t load prices. Check your connection and try again.
       </div>
     );
   }
-
-  if (error) {
-    return (
-      <div className="rounded-md border border-destructive/50 p-4 text-sm text-destructive">
-        Couldn&apos;t load market data: {error.message}
-      </div>
-    );
-  }
-
-  const quotes = data?.quotes ?? [];
 
   return (
     <>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {quotes.map((q) => (
-          <MarketCard
-            key={q.symbol}
-            quote={q}
-            inWatchlist={watchlist.includes(q.symbol)}
-            dataMode={dataMode}
-            onAdd={() => addSymbol(q.symbol)}
-            onOpen={() => setOpenSymbol(q.symbol)}
+      <div className="flex flex-col gap-3 md:flex-row md:items-center">
+        <div className="relative md:w-72">
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <Input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search company or symbol"
+            aria-label="Search company or symbol"
+            className="h-10 bg-card pl-9"
           />
-        ))}
+        </div>
+        <div role="group" aria-label="Sector" className="flex flex-wrap gap-1.5">
+          {[ALL, ...SECTORS].map((s) => (
+            <button
+              key={s}
+              aria-pressed={sector === s}
+              onClick={() => setSector(s)}
+              className={cn(
+                "h-8 rounded-full border px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                sector === s
+                  ? "border-primary bg-primary font-medium text-primary-foreground"
+                  : "bg-card text-muted-foreground hover:text-foreground"
+              )}
+            >
+              {s}
+            </button>
+          ))}
+        </div>
       </div>
-      <SymbolDetailDialog
-        symbol={openSymbol}
-        label={openSymbol ?? ""}
-        mode={dataMode}
-        open={openSymbol !== null}
-        onOpenChange={(open) => !open && setOpenSymbol(null)}
-      />
+
+      {visible.length === 0 && (
+        <p className="rounded-xl border p-10 text-center text-muted-foreground">
+          No US stock here matches that. Try another name or sector.
+        </p>
+      )}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {visible.map((info) => {
+          const quote = bySymbol.get(info.symbol);
+          return quote && !loading ? (
+            <MarketCard key={info.symbol} info={info} quote={quote} mode={mode} />
+          ) : (
+            <Skeleton key={info.symbol} className="h-44 w-full rounded-xl" />
+          );
+        })}
+      </div>
     </>
   );
 }

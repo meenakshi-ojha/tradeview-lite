@@ -29,7 +29,7 @@ test.describe("Markets page", () => {
     await googlCard.getByRole("button").last().click();
 
     await expect(page.getByRole("dialog")).toBeVisible();
-    await expect(page.getByText("GOOGL — price history")).toBeVisible();
+    await expect(page.getByText("GOOGL price history")).toBeVisible();
   });
 
   test("Add button adds to watchlist without opening the modal", async ({ page }) => {
@@ -37,5 +37,17 @@ test.describe("Markets page", () => {
     await page.getByRole("button", { name: "Add GOOGL to watchlist" }).click();
     await expect(page.getByRole("dialog")).not.toBeVisible();
     await expect(page.getByRole("button", { name: /GOOGL already in watchlist/ })).toBeVisible();
+  });
+
+  test("search and sector filters narrow the list", async ({ page }) => {
+    await page.goto("/markets");
+    await page.getByRole("searchbox", { name: "Search company or symbol" }).fill("visa");
+    await expect(page.getByText("V", { exact: true })).toBeVisible();
+    await expect(page.getByText("AAPL", { exact: true })).not.toBeVisible();
+
+    await page.getByRole("button", { name: "Energy" }).click();
+    await expect(page.getByText(/No US stock here matches/)).toBeVisible();
+    await page.getByRole("searchbox").fill("");
+    await expect(page.getByText("XOM", { exact: true })).toBeVisible();
   });
 });

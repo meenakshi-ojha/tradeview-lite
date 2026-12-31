@@ -1,7 +1,13 @@
-// Mock data source shaped exactly like the real Finnhub calls will be.
-// When a real API key exists, only getQuoteFromSource and getHistoryFromSource
-// change (swap the mock body for a fetch() with { next: { revalidate } }) —
-// nothing in the GraphQL schema or resolvers needs to change.
+// Simulated market. Every number on the site in MOCK mode comes from one
+// deterministic function, priceAt(symbol, time), so the quote, the line chart,
+// the candles and the 24h change always agree with each other, and a refresh
+// shows the same market instead of a new random one. The shapes match what
+// real-data-source.ts returns, so the schema and resolvers don't care which
+// one is behind a query.
+
+import { INDEX_LABELS, INDEX_SYMBOLS, KNOWN_SYMBOLS } from "@/lib/symbols";
+
+export { INDEX_LABELS, INDEX_SYMBOLS, KNOWN_SYMBOLS };
 
 export type RawQuote = {
   symbol: string;
@@ -13,97 +19,7 @@ export type RawQuote = {
   error: string | null;
 };
 
-export type RawPricePoint = {
-  timestamp: string;
-  price: number;
-};
-
-// A small fixed universe so mock prices are stable-ish across polls.
-const MOCK_BASE_PRICES: Record<string, number> = {
-  AAPL: 232.5,
-  MSFT: 428.1,
-  GOOGL: 172.3,
-  AMZN: 186.9,
-  NVDA: 132.4,
-  TSLA: 248.7,
-  META: 561.2,
-  NFLX: 712.8,
-};
-
-function seededJitter(symbol: string, seed: number) {
-  // Cheap deterministic-ish pseudo-random walk so a symbol's price wobbles
-  // realistically across polls instead of being pure static or pure noise.
-  const t = Date.now() / 1000 + seed;
-  let hash = 0;
-  for (let i = 0; i < symbol.length; i++) hash = (hash * 31 + symbol.charCodeAt(i)) % 100000;
-  return Math.sin(t / 15 + hash) * 0.6;
-}
-
-/**
- * Mock stand-in for: fetch(`https://finnhub.io/api/v1/quote?symbol=${symbol}`, { next: { revalidate: 30 } })
- * Simulates: an invalid symbol (unknown ticker) and an occasional rate-limited/stale response,
- * so the UI's error/empty/rate-limited states have something real to render against now,
- * before a real API key exists.
- */
-export async function getQuoteFromSource(symbol: string): Promise<RawQuote> {
-  const base = MOCK_BASE_PRICES[symbol];
-
-  if (!base) {
-    return {
-      symbol,
-      price: 0,
-      change: 0,
-      changePercent: 0,
-      updatedAt: new Date().toISOString(),
-      stale: false,
-      error: "UNKNOWN_SYMBOL",
-    };
-  }
-
-  // Simulate an occasional rate-limited response (~1 in 20 fetches) —
-  // real behavior once Finnhub is wired in: show stale cached data + a badge,
-  // not a hard error.
-  const rateLimited = Math.random() < 0.05;
-
-  const jitter = seededJitter(symbol, 0);
-  const price = Math.max(0.01, base + jitter);
-  const change = jitter;
-  const changePercent = (jitter / base) * 100;
-
-  return {
-    symbol,
-    price: Number(price.toFixed(2)),
-    change: Number(change.toFixed(2)),
-    changePercent: Number(changePercent.toFixed(2)),
-    updatedAt: new Date().toISOString(),
-    stale: rateLimited,
-    error: rateLimited ? "RATE_LIMITED" : null,
-  };
-}
-
-/**
- * Mock stand-in for a Finnhub candle/history call, cached with a much longer
- * TTL than quotes (hours, not seconds) once real data is wired in.
- */
-export async function getHistoryFromSource(symbol: string, days = 30): Promise<RawPricePoint[]> {
-  const base = MOCK_BASE_PRICES[symbol];
-  if (!base) return [];
-
-  const points: RawPricePoint[] = [];
-  const now = Date.now();
-  let price = base * (0.94 + Math.random() * 0.05);
-
-  for (let i = days; i >= 0; i--) {
-    price += (Math.random() - 0.48) * base * 0.01;
-    points.push({
-      timestamp: new Date(now - i * 24 * 60 * 60 * 1000).toISOString(),
-      price: Number(Math.max(0.01, price).toFixed(2)),
-    });
-  }
-  return points;
-}
-
-export const KNOWN_SYMBOLS = Object.keys(MOCK_BASE_PRICES);
+export type RawPricePoint = { timestamp: string; price: number };
 
 export type RawCandlePoint = {
   timestamp: string;
@@ -113,54 +29,171 @@ export type RawCandlePoint = {
   close: number;
 };
 
-// Mock-only, deliberately: the free FMP endpoint this app's REAL mode uses
-// (historical-price-eod/light) only returns a single close price per day,
-// no open/high/low. There's no real OHLC data to plug in here, so
-// candlesticks stay a mock-mode-only feature rather than a REAL mode call
-// that can't succeed.
-export async function getCandlesFromSource(symbol: string, days = 30): Promise<RawCandlePoint[]> {
-  const base = MOCK_BASE_PRICES[symbol];
-  if (!base) return [];
+// base = the level the simulated price moves around, vol = how lively it is
+// (1 is a typical large company, indices are much calmer).
+const PROFILES: Record<string, { base: number; vol: number }> = {
+  AAPL: { base: 232.5, vol: 0.9 },
+  MSFT: { base: 428.1, vol: 0.85 },
+  GOOGL: { base: 172.3, vol: 1 },
+  AMZN: { base: 186.9, vol: 1.1 },
+  NVDA: { base: 132.4, vol: 1.9 },
+  TSLA: { base: 248.7, vol: 2.2 },
+  META: { base: 561.2, vol: 1.3 },
+  NFLX: { base: 712.8, vol: 1.3 },
+  AMD: { base: 154.6, vol: 1.8 },
+  AVGO: { base: 171.9, vol: 1.6 },
+  ORCL: { base: 168.2, vol: 1.2 },
+  CRM: { base: 288.4, vol: 1.2 },
+  ADBE: { base: 505.7, vol: 1.2 },
+  INTC: { base: 23.8, vol: 1.7 },
+  JPM: { base: 221.3, vol: 0.8 },
+  V: { base: 287.6, vol: 0.6 },
+  MA: { base: 508.9, vol: 0.65 },
+  BAC: { base: 42.1, vol: 0.9 },
+  JNJ: { base: 161.4, vol: 0.5 },
+  UNH: { base: 571.5, vol: 0.9 },
+  LLY: { base: 886.2, vol: 1.2 },
+  WMT: { base: 80.9, vol: 0.55 },
+  KO: { base: 69.8, vol: 0.45 },
+  COST: { base: 889.3, vol: 0.7 },
+  DIS: { base: 96.4, vol: 0.95 },
+  XOM: { base: 119.7, vol: 0.85 },
+  SPX: { base: 5810.25, vol: 0.2 },
+  NDX: { base: 20452.1, vol: 0.35 },
+  DJI: { base: 42150.6, vol: 0.18 },
+};
 
-  const points: RawCandlePoint[] = [];
-  const now = Date.now();
-  let close = base * (0.94 + Math.random() * 0.05);
+const SECOND = 1000;
+const MINUTE = 60 * SECOND;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
 
-  for (let i = days; i >= 0; i--) {
-    const open = close;
-    const drift = (Math.random() - 0.48) * base * 0.012;
-    close = Math.max(0.01, open + drift);
-    const high = Math.max(open, close) + Math.random() * base * 0.004;
-    const low = Math.max(0.01, Math.min(open, close) - Math.random() * base * 0.004);
+// [period, size of the move]. Slow waves give a year its shape, fast ones make
+// a price tick between polls.
+const WAVES: Array<[number, number]> = [
+  [70 * DAY, 0.12],
+  [17 * DAY, 0.05],
+  [4 * DAY, 0.024],
+  [DAY, 0.012],
+  [3 * HOUR, 0.005],
+  [20 * MINUTE, 0.0014],
+  [40 * SECOND, 0.0005],
+];
 
-    points.push({
-      timestamp: new Date(now - i * 24 * 60 * 60 * 1000).toISOString(),
-      open: Number(open.toFixed(2)),
-      high: Number(high.toFixed(2)),
-      low: Number(low.toFixed(2)),
-      close: Number(close.toFixed(2)),
-    });
-  }
-  return points;
+function hash(text: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return h >>> 0;
 }
 
-// Indices are shown on the dashboard as a fixed strip, separate from the
-// user's own watchlist — not addable/removable, so they live in the same
-// price map (getQuoteFromSource works unmodified) but a separate symbol list.
-const INDEX_BASE_PRICES: Record<string, number> = {
-  SPX: 5810.25,
-  NDX: 20452.1,
-  DJI: 42150.6,
-};
-Object.assign(MOCK_BASE_PRICES, INDEX_BASE_PRICES);
+// Repeatable pseudo-random value in [-1, 1] for a seed and a whole number.
+function noiseAt(seed: number, n: number): number {
+  let h = Math.imul(seed ^ n, 0x9e3779b1);
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return ((h ^ (h >>> 16)) >>> 0) / 2147483647.5 - 1;
+}
 
-export const INDEX_SYMBOLS = Object.keys(INDEX_BASE_PRICES);
+function smoothNoise(seed: number, x: number): number {
+  const i = Math.floor(x);
+  const f = x - i;
+  const eased = f * f * (3 - 2 * f);
+  return noiseAt(seed, i) * (1 - eased) + noiseAt(seed, i + 1) * eased;
+}
 
-export const INDEX_LABELS: Record<string, string> = {
-  SPX: "S&P 500",
-  NDX: "Nasdaq 100",
-  DJI: "Dow 30",
-};
+function waves(name: string, time: number): number {
+  return WAVES.reduce(
+    (sum, [period, size], i) => sum + size * smoothNoise(hash(`${name}:${i}`), time / period),
+    0
+  );
+}
+
+/** The simulated price of a known symbol at any moment. Same input, same output. */
+export function priceAt(symbol: string, time: number): number {
+  const { base, vol } = PROFILES[symbol];
+  // Part of each move is shared, so symbols rise and fall together like a
+  // real market rather than wandering independently.
+  const shared = waves("MARKET", time);
+  const own = waves(symbol, time);
+  const isIndex = INDEX_SYMBOLS.includes(symbol);
+  const move = isIndex ? shared * 2.2 + own * 0.6 : shared * 0.6 + own * 0.8;
+  return base * Math.exp(vol * move);
+}
+
+const round = (n: number) => Number(n.toFixed(2));
+
+/**
+ * Also simulates the two awkward cases a real provider produces: an unknown
+ * ticker, and an occasional rate-limited answer where the last price is shown
+ * and marked stale instead of failing.
+ */
+export async function getQuoteFromSource(symbol: string, now = Date.now()): Promise<RawQuote> {
+  if (!Object.hasOwn(PROFILES, symbol)) {
+    return {
+      symbol,
+      price: 0,
+      change: 0,
+      changePercent: 0,
+      updatedAt: new Date(now).toISOString(),
+      stale: false,
+      error: "UNKNOWN_SYMBOL",
+    };
+  }
+
+  // Decided per symbol per 30s window rather than per request, so two parts of
+  // the page never disagree about whether a quote is delayed.
+  const rateLimited =
+    !INDEX_SYMBOLS.includes(symbol) && noiseAt(hash(`${symbol}:limit`), Math.floor(now / (30 * SECOND))) > 0.95;
+
+  const price = priceAt(symbol, now);
+  const previous = priceAt(symbol, now - DAY);
+
+  return {
+    symbol,
+    price: round(price),
+    change: round(price - previous),
+    changePercent: round(((price - previous) / previous) * 100),
+    updatedAt: new Date(now).toISOString(),
+    stale: rateLimited,
+    error: rateLimited ? "RATE_LIMITED" : null,
+  };
+}
+
+/** One point per day, or every 15 minutes for a one-day range. Ends at the current price. */
+export async function getHistoryFromSource(symbol: string, days = 30, now = Date.now()): Promise<RawPricePoint[]> {
+  if (!Object.hasOwn(PROFILES, symbol)) return [];
+  const step = days === 1 ? 15 * MINUTE : DAY;
+  const count = Math.round((days * DAY) / step);
+
+  return Array.from({ length: count + 1 }, (_, i) => {
+    const time = now - (count - i) * step;
+    return { timestamp: new Date(time).toISOString(), price: round(priceAt(symbol, time)) };
+  });
+}
+
+// Mock-only, deliberately: the free FMP endpoint this app's REAL mode uses
+// (historical-price-eod/light) only returns a single close price per day,
+// no open/high/low, so there is no real OHLC data to plug in here.
+export async function getCandlesFromSource(symbol: string, days = 30, now = Date.now()): Promise<RawCandlePoint[]> {
+  if (!Object.hasOwn(PROFILES, symbol)) return [];
+  const step = days === 1 ? HOUR : DAY;
+  const count = Math.round((days * DAY) / step);
+  const SAMPLES = 12;
+
+  return Array.from({ length: count }, (_, i) => {
+    const end = now - (count - 1 - i) * step;
+    const path = Array.from({ length: SAMPLES + 1 }, (_, s) =>
+      round(priceAt(symbol, end - step + (s * step) / SAMPLES))
+    );
+    return {
+      timestamp: new Date(end).toISOString(),
+      open: path[0],
+      high: Math.max(...path),
+      low: Math.min(...path),
+      close: path[SAMPLES],
+    };
+  });
+}
 
 export type MockNewsItem = {
   id: string;
@@ -170,25 +203,23 @@ export type MockNewsItem = {
   relatedSymbol: string | null;
 };
 
-// Mock-only: FMP's news endpoint contract wasn't verified against this
-// build, so rather than ship a real-mode call that might silently break or
-// burn quota on an untested shape, news stays a canned mock feed.
-const NEWS_TEMPLATES: Array<{ headline: string; source: string; relatedSymbol: string | null; minutesAgo: number }> = [
-  { headline: "Fed holds rates steady, signals no cuts before Q2", source: "MarketWatch", relatedSymbol: null, minutesAgo: 42 },
-  { headline: "AAPL nears all-time high on strong services revenue", source: "Reuters", relatedSymbol: "AAPL", minutesAgo: 95 },
-  { headline: "Nasdaq 100 rally broadens beyond megacap tech", source: "Bloomberg", relatedSymbol: "NDX", minutesAgo: 130 },
-  { headline: "NVDA supplier reports record data-center orders", source: "CNBC", relatedSymbol: "NVDA", minutesAgo: 210 },
-  { headline: "Treasury yields tick up ahead of jobs report", source: "MarketWatch", relatedSymbol: null, minutesAgo: 300 },
-  { headline: "MSFT cloud unit growth beats analyst estimates", source: "Reuters", relatedSymbol: "MSFT", minutesAgo: 400 },
+// Sample content. The titles are explainers rather than reports, and the
+// sources are invented, so nothing here can be mistaken for a real news story
+// about a real company.
+const NEWS_TEMPLATES: Array<Omit<MockNewsItem, "id" | "publishedAt"> & { minutesAgo: number }> = [
+  { headline: "Rate decisions, explained: why growth stocks react first", source: "Sample Wire", relatedSymbol: null, minutesAgo: 42 },
+  { headline: "How services revenue changes the way investors read Apple", source: "Demo Desk", relatedSymbol: "AAPL", minutesAgo: 95 },
+  { headline: "Nasdaq 100 or equal weight? What the gap between them tells you", source: "Sample Wire", relatedSymbol: "NDX", minutesAgo: 130 },
+  { headline: "A short primer on data centers and the chips inside them", source: "Mock Markets", relatedSymbol: "NVDA", minutesAgo: 210 },
+  { headline: "Bond yields 101: what the 10-year has to do with your stocks", source: "Demo Desk", relatedSymbol: null, minutesAgo: 300 },
+  { headline: "Three numbers to look for in a cloud company's results", source: "Mock Markets", relatedSymbol: "MSFT", minutesAgo: 400 },
 ];
 
 export function getMockNews(): MockNewsItem[] {
   const now = Date.now();
-  return NEWS_TEMPLATES.map((n, i) => ({
+  return NEWS_TEMPLATES.map(({ minutesAgo, ...item }, i) => ({
+    ...item,
     id: String(i),
-    headline: n.headline,
-    source: n.source,
-    relatedSymbol: n.relatedSymbol,
-    publishedAt: new Date(now - n.minutesAgo * 60 * 1000).toISOString(),
+    publishedAt: new Date(now - minutesAgo * MINUTE).toISOString(),
   }));
 }

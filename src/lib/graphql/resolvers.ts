@@ -16,9 +16,10 @@ import { getQuotesFromRealSource, getHistoryFromRealSource } from "@/lib/real-da
 // during dev/demo iteration.
 
 type Mode = "MOCK" | "REAL";
-type HistoryRange = "WEEK" | "MONTH" | "QUARTER" | "YEAR";
+type HistoryRange = "DAY" | "WEEK" | "MONTH" | "QUARTER" | "YEAR";
 
 const RANGE_DAYS: Record<HistoryRange, number> = {
+  DAY: 1,
   WEEK: 7,
   MONTH: 30,
   QUARTER: 90,
@@ -27,11 +28,14 @@ const RANGE_DAYS: Record<HistoryRange, number> = {
 
 export const resolvers = {
   Query: {
-    quotes: async (_: unknown, { symbols, mode }: { symbols: string[]; mode: Mode }) => {
+    quotes: async (_: unknown, { symbols: requested, mode }: { symbols: string[]; mode: Mode }) => {
+      // Public endpoint: one request can't ask for an unlimited list.
+      const symbols = requested.slice(0, 50);
       if (mode === "REAL") {
         return getQuotesFromRealSource(symbols);
       }
-      return Promise.all(symbols.map((s) => getQuoteFromSource(s)));
+      const now = Date.now();
+      return Promise.all(symbols.map((s) => getQuoteFromSource(s, now)));
     },
     history: async (
       _: unknown,
@@ -45,5 +49,8 @@ export const resolvers = {
       return getCandlesFromSource(symbol, RANGE_DAYS[range]);
     },
     news: async () => getMockNews(),
+    // Lets the UI offer Real mode only where a provider key exists, instead of
+    // a switch that can only fail. Says yes or no, never anything about the key.
+    realModeAvailable: () => Boolean(process.env.MARKET_DATA_API_KEY),
   },
 };

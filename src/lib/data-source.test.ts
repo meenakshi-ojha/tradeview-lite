@@ -18,7 +18,7 @@ describe("getQuoteFromSource", () => {
   test("returns a valid quote shape for a known symbol", async () => {
     const quote = await getQuoteFromSource("AAPL");
     expect(quote.symbol).toBe("AAPL");
-    // ~5% of calls are simulated as rate-limited by design - both branches
+    // Some 30s windows are simulated as rate-limited by design - both branches
     // of that designed behavior are valid, so assert the invariant rather
     // than one specific (flaky) outcome.
     if (quote.error === null) {
@@ -65,6 +65,39 @@ describe("getCandlesFromSource", () => {
     for (const c of candles) {
       expect(c.high).toBeGreaterThanOrEqual(Math.max(c.open, c.close));
       expect(c.low).toBeLessThanOrEqual(Math.min(c.open, c.close));
+    }
+  });
+});
+
+describe("simulated market", () => {
+  const now = Date.UTC(2027, 0, 1, 12);
+
+  test("is repeatable: the same moment always gives the same price", async () => {
+    expect(await getHistoryFromSource("AAPL", 30, now)).toEqual(await getHistoryFromSource("AAPL", 30, now));
+  });
+
+  test("quote, line chart and candles agree with each other", async () => {
+    for (const symbol of [...KNOWN_SYMBOLS, ...INDEX_SYMBOLS]) {
+      const quote = await getQuoteFromSource(symbol, now);
+      const history = await getHistoryFromSource(symbol, 7, now);
+      const candles = await getCandlesFromSource(symbol, 7, now);
+      expect(history.at(-1)!.price).toBe(quote.price);
+      expect(candles.at(-1)!.close).toBe(quote.price);
+      expect(quote.change).toBeCloseTo(quote.price - history.at(-2)!.price, 1);
+    }
+  });
+
+  test("one-day range is intraday", async () => {
+    expect(await getHistoryFromSource("AAPL", 1, now)).toHaveLength(97);
+    expect(await getCandlesFromSource("AAPL", 1, now)).toHaveLength(24);
+  });
+
+  test("daily moves stay believable", async () => {
+    for (const symbol of KNOWN_SYMBOLS) {
+      const points = await getHistoryFromSource(symbol, 365, now);
+      for (let i = 1; i < points.length; i++) {
+        expect(Math.abs(points[i].price / points[i - 1].price - 1)).toBeLessThan(0.2);
+      }
     }
   });
 });

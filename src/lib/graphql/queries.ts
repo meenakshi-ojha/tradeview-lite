@@ -46,3 +46,9 @@ export const GET_NEWS = gql`
     }
   }
 `;
+
+export const GET_REAL_MODE_AVAILABLE = gql`
+  query GetRealModeAvailable {
+    realModeAvailable
+  }
+`;

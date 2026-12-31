@@ -4,7 +4,7 @@ test.describe("Watchlist management", () => {
   test("adding a suggested ticker adds a new row", async ({ page }) => {
     await page.goto("/");
 
-    await page.getByRole("combobox", { name: "Add ticker" }).click();
+    await page.getByRole("combobox", { name: "Add a US stock" }).click();
     await page.getByRole("option", { name: "GOOGL" }).click();
 
     await expect(page.locator("table, [data-index]").getByText("GOOGL", { exact: true }).first()).toBeVisible();
@@ -13,7 +13,7 @@ test.describe("Watchlist management", () => {
   test("typing an unsuggested but valid symbol adds it via free entry", async ({ page }) => {
     await page.goto("/");
 
-    await page.getByRole("combobox", { name: "Add ticker" }).click();
+    await page.getByRole("combobox", { name: "Add a US stock" }).click();
     await page.getByPlaceholder("Search or type a symbol...").fill("HDFCBANK");
     await page.getByRole("button", { name: 'Add "HDFCBANK"' }).click();
 

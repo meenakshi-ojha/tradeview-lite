@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Check, ChevronsUpDown } from "lucide-react";
+import { Plus } from "lucide-react";
 import { tickerSchema } from "@/lib/validation/ticker-schema";
 import { useAppStore } from "@/lib/store/app-store";
-import { KNOWN_SYMBOLS } from "@/lib/data-source";
+import { SYMBOLS } from "@/lib/symbols";
 import { Button } from "@/components/ui/button";
 import {
   Command,
@@ -15,7 +15,6 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { cn } from "@/lib/utils";
 
 // Dropdown/combobox instead of a blind free-text input - suggests from the
 // known mock universe (or, once real mode is wired further, FMP's
@@ -29,7 +28,7 @@ export function AddTickerForm() {
   const [inputValue, setInputValue] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
 
-  const availableSymbols = KNOWN_SYMBOLS.filter((s) => !watchlist.includes(s));
+  const availableSymbols = SYMBOLS.filter((s) => !watchlist.includes(s.symbol));
 
   const commit = (raw: string) => {
     const parsed = tickerSchema.safeParse({ symbol: raw });
@@ -49,17 +48,17 @@ export function AddTickerForm() {
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger asChild>
             <Button
-              variant="outline"
+              
               role="combobox"
               aria-expanded={open}
-              aria-label="Add ticker"
-              className="w-56 justify-between"
+              aria-label="Add a US stock"
+              className="h-9 px-3"
             >
-              Add ticker
-              <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+              <Plus aria-hidden="true" />
+              Add a US stock
             </Button>
           </PopoverTrigger>
-          <PopoverContent className="w-56 p-0">
+          <PopoverContent align="end" className="w-72 p-0">
             <Command>
               <CommandInput
                 placeholder="Search or type a symbol..."
@@ -82,11 +81,11 @@ export function AddTickerForm() {
                     "No matches"
                   )}
                 </CommandEmpty>
-                <CommandGroup heading="Suggested">
-                  {availableSymbols.map((symbol) => (
-                    <CommandItem key={symbol} value={symbol} onSelect={() => commit(symbol)}>
-                      <Check className={cn("mr-2 h-4 w-4", "opacity-0")} />
-                      {symbol}
+                <CommandGroup heading="US stocks">
+                  {availableSymbols.map(({ symbol, name }) => (
+                    <CommandItem key={symbol} value={`${symbol} ${name}`} onSelect={() => commit(symbol)}>
+                      <span className="w-14 font-semibold">{symbol}</span>
+                      <span className="truncate text-muted-foreground">{name}</span>
                     </CommandItem>
                   ))}
                 </CommandGroup>

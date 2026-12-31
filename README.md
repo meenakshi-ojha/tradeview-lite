@@ -1,6 +1,6 @@
 # TradeView Lite
 
-A stock watchlist dashboard exploring the newer end of the GraphQL/Next.js ecosystem, built on top of real prior fintech-dashboard experience rather than an arbitrary CRUD tutorial app.
+A US stock dashboard: a personal watchlist, a market heatmap, and line and candlestick charts for companies listed on the NYSE and Nasdaq. It explores the newer end of the GraphQL/Next.js ecosystem and is built on top of real prior fintech-dashboard experience rather than an arbitrary CRUD tutorial app.
 
 ## Why this exists
 
@@ -18,9 +18,9 @@ Full design reasoning, including the cross-review rounds and the fixes that came
 
 ## Two data modes
 
-The app has a **Mock mode** (default, always safe) and a **Real mode** (Financial Modeling Prep, free tier: 250 calls/day). Mock is the default everywhere specifically so local development and demos never burn the real quota by accident. Toggle in the UI header.
+The app has a **Mock mode** (default, always safe) and a **Real mode** (Financial Modeling Prep, free tier: 250 calls/day). Mock is the default everywhere specifically so local development and demos never burn the real quota by accident. Toggle in the site header or in Settings. Mock prices come from one deterministic function of symbol and time, so quotes, charts, candles and the 24h change always agree.
 
-FMP's free tier has no batch-quote endpoint (verified directly against the live API — it's paid-plan-only), so Real mode is one API call per symbol, and client-side polling is disabled entirely in Real mode to protect the 250/day quota: it fetches once per toggle or watchlist change instead of continuously polling like Mock mode does.
+FMP's free tier has no batch-quote endpoint (verified directly against the live API — it's paid-plan-only), so Real mode is one API call per symbol, and client-side polling is disabled entirely in Real mode to protect the 250/day quota: it fetches once per toggle or watchlist change instead of continuously polling like Mock mode does. Provider responses are cached on the server (30 minutes for quotes, 12 hours for history) so all visitors share one set of calls. Without a key, Real mode says so and offers the way back to Mock.
 
 ## AI-assisted development
 
@@ -49,7 +49,7 @@ bun run lint
 bun run audit       # bun audit - dependency vulnerabilities
 ```
 
-The e2e suite runs exclusively against Mock mode — Real mode needs a live FMP key (never committed, absent in CI) and would otherwise burn the daily quota on every run. GitHub Actions (`.github/workflows/ci.yml`) runs all of the above — lint, unit tests, build, e2e + accessibility audit, security audit — on every push and PR to `main`.
+The e2e suite runs exclusively against Mock mode — Real mode needs a live FMP key (never committed, absent in CI) and would otherwise burn the daily quota on every run. The audit ignores one advisory (GHSA-mrhx-c7xc-m3w5): the app itself uses the patched Zod, and the older copy sits only inside the shadcn command-line tool, which never ships. GitHub Actions (`.github/workflows/ci.yml`) runs all of the above — lint, unit tests, build, e2e + accessibility audit, security audit — on every push and PR to `main`.
 
 ## What's deliberately out of scope
 

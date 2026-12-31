@@ -1,10 +1,11 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { SiteFooter } from "@/components/layout/site-footer";
+import { SiteHeader } from "@/components/layout/site-header";
+import { ThemeScript } from "@/components/layout/theme";
+import { ModeBanner } from "@/components/mode-toggle";
+import { SymbolDetailDialog } from "@/components/symbol-detail-dialog";
 import { ApolloClientProvider } from "@/lib/apollo/provider";
-import { AppSidebar } from "@/components/app-sidebar";
-import { SidebarProvider, SidebarInset, SidebarTrigger } from "@/components/ui/sidebar";
-import { Separator } from "@/components/ui/separator";
-import { TooltipProvider } from "@/components/ui/tooltip";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -18,33 +19,30 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "TradeView Lite",
-  description: "A live-updating stock watchlist dashboard.",
+  title: { default: "TradeView Lite: US stocks at a glance", template: "%s | TradeView Lite" },
+  description:
+    "Follow US stocks from the NYSE and Nasdaq: a personal watchlist, a market heatmap, and line and candlestick charts.",
+};
+
+export const viewport: Viewport = {
+  themeColor: "#0a0d13",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      suppressHydrationWarning
+      className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">
+      <body className="flex min-h-full flex-col">
+        <ThemeScript />
         <ApolloClientProvider>
-          <TooltipProvider>
-            <SidebarProvider>
-              <AppSidebar />
-              <SidebarInset>
-                <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
-                  <SidebarTrigger />
-                  <Separator orientation="vertical" className="h-4" />
-                  <span className="text-sm font-medium text-muted-foreground">
-                    Live watchlist &amp; charting
-                  </span>
-                </header>
-                <main className="flex flex-1 flex-col">{children}</main>
-              </SidebarInset>
-            </SidebarProvider>
-          </TooltipProvider>
+          <SiteHeader />
+          <ModeBanner />
+          <main className="flex flex-1 flex-col">{children}</main>
+          <SiteFooter />
+          <SymbolDetailDialog />
         </ApolloClientProvider>
       </body>
     </html>

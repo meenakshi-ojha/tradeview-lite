@@ -30,7 +30,7 @@ import type { RawQuote, RawPricePoint } from "@/lib/data-source";
 // incrementing once repeat calls land inside the revalidate window).
 //
 // With no batch endpoint, N symbols = N provider calls per revalidate
-// window, so the window matters: 60s (quotes) / 3600s (history). REAL
+// window, so the window matters: 30 min (quotes) / 12 h (history). REAL
 // mode's client poll is also disabled entirely (see watchlist-table.tsx /
 // stats-bar.tsx / markets-grid.tsx) — otherwise a handful of symbols
 // polling every 30s would burn the 250/day quota within an hour even with
@@ -90,15 +90,17 @@ function errorQuote(symbol: string, error: string, stale = false): RawQuote {
 
 async function fetchOneQuote(symbol: string, apiKey: string): Promise<RawQuote> {
   try {
-    // 120s, not 30-60s: with no client polling in REAL mode (see
+    // 30 minutes: on a public site every visitor shares the same 250 calls a
+    // day, so one visitor's fetch has to serve everyone who comes after.
+    // Earlier reasoning for 120s, not 30-60s: with no client polling in REAL mode (see
     // watchlist-table.tsx), the only user-visible cost of a longer window
     // is staleness that's invisible anyway without polling to reveal it -
     // widened once cache: "force-cache" actually started working.
     const res = await timedFetch(
-      `${FMP_BASE}/quote?symbol=${symbol}`,
+      `${FMP_BASE}/quote?symbol=${encodeURIComponent(symbol)}`,
       // No timeout meant a hung FMP request hung the whole GraphQL
       // resolver indefinitely - 8s is generous for a single-symbol call.
-      { headers: { apikey: apiKey }, cache: "force-cache", next: { revalidate: 120 }, signal: AbortSignal.timeout(8000) },
+      { headers: { apikey: apiKey }, cache: "force-cache", next: { revalidate: 1800 }, signal: AbortSignal.timeout(8000) },
       "quote",
       symbol
     );
@@ -136,7 +138,7 @@ export async function getHistoryFromRealSource(symbol: string, days = 30): Promi
   if (!apiKey) return [];
 
   try {
-    // Long TTL (1hr) — intraday history barely changes, no reason to
+    // Long TTL (12h) — intraday history barely changes, no reason to
     // refetch it every poll. FMP has no batch history endpoint, but this
     // only ever runs for the single selected ticker, on click, not per-poll.
     //
@@ -147,8 +149,8 @@ export async function getHistoryFromRealSource(symbol: string, days = 30): Promi
     const to = new Date();
     const from = new Date(to.getTime() - days * 24 * 60 * 60 * 1000);
     const res = await timedFetch(
-      `${FMP_BASE}/historical-price-eod/light?symbol=${symbol}&from=${isoDate(from)}&to=${isoDate(to)}`,
-      { headers: { apikey: apiKey }, cache: "force-cache", next: { revalidate: 3600 }, signal: AbortSignal.timeout(8000) },
+      `${FMP_BASE}/historical-price-eod/light?symbol=${encodeURIComponent(symbol)}&from=${isoDate(from)}&to=${isoDate(to)}`,
+      { headers: { apikey: apiKey }, cache: "force-cache", next: { revalidate: 43200 }, signal: AbortSignal.timeout(8000) },
       "history",
       symbol
     );

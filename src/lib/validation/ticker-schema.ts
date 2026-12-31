@@ -11,7 +11,7 @@ export const tickerSchema = z.object({
     .trim()
     .min(1, "Enter a ticker symbol")
     .max(10, "Ticker symbols are 1-10 characters")
-    .regex(/^[A-Za-z]+$/, "Letters only (e.g. AAPL, HDFCBANK)")
+    .regex(/^[A-Za-z]+$/, "Letters only (e.g. AAPL, MSFT)")
     .transform((s) => s.toUpperCase()),
 });
 

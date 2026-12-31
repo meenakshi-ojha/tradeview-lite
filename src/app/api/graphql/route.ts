@@ -11,6 +11,7 @@ import { resolvers } from "@/lib/graphql/resolvers";
 const server = new ApolloServer({
   typeDefs,
   resolvers,
+  allowBatchedHttpRequests: true,
 });
 
 const handler = startServerAndCreateNextHandler(server);

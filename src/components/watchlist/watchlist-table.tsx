@@ -12,24 +12,20 @@ import {
   useTable,
 } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { ArrowDownRight, ArrowUpRight } from "lucide-react";
+import { X } from "lucide-react";
+import { Change } from "@/components/change";
+import type { Quote } from "@/hooks/use-market-quotes";
+import { formatPrice, relativeTime } from "@/lib/format";
+import { symbolName } from "@/lib/symbols";
 import { GET_QUOTES } from "@/lib/graphql/queries";
 import { useAppStore } from "@/lib/store/app-store";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
-type Quote = {
-  symbol: string;
-  price: number;
-  change: number;
-  changePercent: number;
-  updatedAt: string;
-  stale: boolean;
-  error: string | null;
-};
-
 const EMPTY_QUOTES: Quote[] = [];
+const ROW_HEIGHT = 60;
+const ROW = "grid grid-cols-[minmax(0,1fr)_auto_7rem_1.75rem] items-center gap-3 px-4";
 
 const features = tableFeatures({
   rowSortingFeature,
@@ -39,24 +35,14 @@ const features = tableFeatures({
 
 const helper = createColumnHelper<typeof features, Quote>();
 
-// Queried per-quote but never rendered anywhere - the polling design this
-// project deliberately defends (30s in MOCK, disabled in REAL) had no
-// on-screen proof it was actually happening.
-function relativeFreshness(iso: string) {
-  const seconds = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
-  if (seconds < 5) return "just now";
-  if (seconds < 60) return `${seconds}s ago`;
-  return `${Math.round(seconds / 60)}m ago`;
-}
-
 function errorLabel(error: string | null) {
   switch (error) {
     case "UNKNOWN_SYMBOL":
       return "Unknown symbol";
     case "RATE_LIMITED":
-      return "Rate limited";
+      return "Limit reached";
     case "REAL_MODE_NOT_CONFIGURED":
-      return "Real mode not set up";
+      return "Not set up";
     case "FETCH_FAILED":
       return "Fetch failed";
     default:
@@ -106,44 +92,47 @@ export function WatchlistTable() {
 
   const columns = useMemo(
     () => helper.columns([
-      helper.accessor("symbol", { header: "Symbol", sortFn: "alphanumeric" }),
+      helper.accessor("symbol", {
+        header: "Symbol",
+        sortFn: "alphanumeric",
+        // A real button, so a row can be picked from the keyboard too. The
+        // click bubbles up to the row, which does the selecting.
+        cell: (ctx) => (
+          <button className="block w-full min-w-0 text-left outline-none focus-visible:underline">
+            <span className="block font-semibold">{ctx.getValue()}</span>
+            <span className="block truncate text-xs text-muted-foreground">
+              {symbolName(ctx.getValue()) ?? "US symbol"}
+            </span>
+          </button>
+        ),
+      }),
       helper.accessor("price", {
         header: "Price",
         sortFn: "basic",
-        cell: (ctx) => `$${ctx.getValue().toFixed(2)}`,
-      }),
-      helper.accessor("changePercent", {
-        header: "Change %",
-        sortFn: "basic",
         cell: (ctx) => {
-          const v = ctx.getValue();
-          const positive = v >= 0;
-          // emerald/red-700, not -600: -600 measures 3.77:1 against white,
-          // below WCAG AA's 4.5:1 for text. The arrow icon also means the
-          // signal isn't carried by color alone (WCAG 1.4.1).
-          const Icon = positive ? ArrowUpRight : ArrowDownRight;
+          const price = ctx.getValue();
+          // Keyed by price: a new value remounts the span and replays the flash.
           return (
-            <span
-              className={`inline-flex items-center gap-0.5 font-medium ${
-                positive ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"
-              }`}
-            >
-              <Icon className="size-3.5" aria-hidden="true" />
-              {positive ? "+" : ""}
-              {v.toFixed(2)}%
+            <span key={price} className="flash-on-change rounded-sm tabular-nums">
+              {price > 0 ? formatPrice(price) : "–"}
             </span>
           );
         },
       }),
-      helper.display({
-        id: "status",
-        header: "Status",
-        cell: ({ row }) => {
-          const q = row.original;
-          const label = errorLabel(q.error);
-          if (label) return <Badge variant="destructive">{label}</Badge>;
-          if (q.stale) return <Badge variant="secondary">Stale</Badge>;
-          return null;
+      helper.accessor("changePercent", {
+        header: "Change",
+        sortFn: "basic",
+        cell: ({ row, getValue }) => {
+          const { price, error, stale } = row.original;
+          // No price means the error is the whole story. With a price it's
+          // only a note next to the last known change.
+          if (price === 0) return <Badge variant="secondary">{errorLabel(error) ?? "No price"}</Badge>;
+          return (
+            <span className="flex flex-col items-end">
+              <Change value={getValue()} />
+              {stale && <span className="text-xs text-muted-foreground">Delayed</span>}
+            </span>
+          );
         },
       }),
       helper.display({
@@ -152,13 +141,15 @@ export function WatchlistTable() {
         cell: ({ row }) => (
           <Button
             variant="ghost"
-            size="sm"
+            size="icon-sm"
+            className="text-muted-foreground"
+            aria-label={`Remove ${row.original.symbol}`}
             onClick={(e) => {
               e.stopPropagation();
               removeSymbol(row.original.symbol);
             }}
           >
-            Remove
+            <X aria-hidden="true" />
           </Button>
         ),
       }),
@@ -173,7 +164,7 @@ export function WatchlistTable() {
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollRef.current,
-    estimateSize: () => 44,
+    estimateSize: () => ROW_HEIGHT,
     getItemKey: (index) => rows[index].id,
     overscan: 6,
   });
@@ -183,8 +174,8 @@ export function WatchlistTable() {
   // design the second cross-review promoted from stretch to Core.
   if (watchlist.length === 0) {
     return (
-      <div className="rounded-md border p-8 text-center text-sm text-muted-foreground">
-        Your watchlist is empty. Add a ticker to get started.
+      <div className="rounded-xl border p-8 text-center text-sm text-muted-foreground">
+        Your watchlist is empty. Add a US stock to get started.
       </div>
     );
   }
@@ -193,7 +184,7 @@ export function WatchlistTable() {
     return (
       <div className="space-y-2">
         {watchlist.map((s) => (
-          <Skeleton key={s} className="h-11 w-full" />
+          <Skeleton key={s} className="h-14 w-full" />
         ))}
       </div>
     );
@@ -205,25 +196,19 @@ export function WatchlistTable() {
   if (error && quotes.length === 0) {
     return (
       <div className="rounded-md border border-destructive/50 p-4 text-sm text-destructive">
-        Couldn&apos;t load quotes: {error.message}
+        Couldn&apos;t load prices. Check your connection and try again.
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-1">
-      {latestUpdatedAt && (
-        <span className="self-end text-xs text-muted-foreground">
-          Updated {relativeFreshness(latestUpdatedAt)}
-        </span>
-      )}
-      <div className="rounded-md border">
+      <div className="overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
         {error && (
           <div className="border-b border-destructive/50 bg-destructive/5 px-3 py-1.5 text-xs text-destructive">
-            Couldn&apos;t refresh quotes — showing last known prices.
+            Couldn&apos;t refresh. Showing the last known prices.
           </div>
         )}
-        <div className="grid grid-cols-[1fr_1fr_1fr_1fr_auto] gap-2 border-b bg-muted/50 px-3 py-2 text-xs font-medium text-muted-foreground">
+        <div className={`${ROW} border-b py-2 text-xs font-medium text-muted-foreground`}>
           {table.getHeaderGroups().map((group) =>
             group.headers.map((header) => {
               const label = header.isPlaceholder ? null : <table.FlexRender header={header} />;
@@ -245,7 +230,7 @@ export function WatchlistTable() {
               return (
                 <button
                   key={header.id}
-                  className="text-left hover:text-foreground"
+                  className={`hover:text-foreground ${header.column.id === "symbol" ? "text-left" : "text-right"}`}
                   onClick={header.column.getToggleSortingHandler?.()}
                 >
                   {label}
@@ -259,7 +244,7 @@ export function WatchlistTable() {
             instead) - a fixed 480px regardless of row count was leaving a
             wall of empty space under a 3-row watchlist and pushing the rest
             of the page (news, etc.) further down than it needed to be. */}
-        <div ref={scrollRef} style={{ height: Math.min(rows.length * 44, 480), overflow: "auto" }}>
+        <div ref={scrollRef} style={{ height: Math.min(rows.length * ROW_HEIGHT, 480), overflow: "auto" }}>
           <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
             {virtualizer.getVirtualItems().map((item) => {
               const row = rows[item.index];
@@ -268,15 +253,14 @@ export function WatchlistTable() {
                 <div
                   key={row.id}
                   data-index={item.index}
-                  ref={virtualizer.measureElement}
                   onClick={() => selectSymbol(row.original.symbol)}
-                  className={`absolute left-0 grid w-full grid-cols-[1fr_1fr_1fr_1fr_auto] items-center gap-2 border-b px-3 py-2 text-sm cursor-pointer hover:bg-muted/50 ${
-                    isSelected ? "bg-muted" : ""
+                  className={`absolute left-0 w-full cursor-pointer border-l-2 text-sm ${ROW} ${
+                    isSelected ? "border-l-primary bg-muted" : "border-l-transparent hover:bg-muted/50"
                   }`}
-                  style={{ transform: `translateY(${item.start}px)` }}
+                  style={{ height: ROW_HEIGHT, transform: `translateY(${item.start}px)` }}
                 >
                   {row.getAllCells().map((cell) => (
-                    <span key={cell.id}>
+                    <span key={cell.id} className={cell.column.id === "symbol" ? "min-w-0" : "text-right"}>
                       <table.FlexRender cell={cell} />
                     </span>
                   ))}
@@ -285,7 +269,12 @@ export function WatchlistTable() {
             })}
           </div>
         </div>
+        {latestUpdatedAt && (
+          <div className="border-t px-4 py-2 text-xs text-muted-foreground">
+            Updated {relativeTime(latestUpdatedAt)}
+            {dataMode === "MOCK" && ", refreshes every 30 seconds"}
+          </div>
+        )}
       </div>
-    </div>
   );
 }

@@ -5,6 +5,7 @@ export const typeDefs = `#graphql
   }
 
   enum HistoryRange {
+    DAY
     WEEK
     MONTH
     QUARTER
@@ -47,5 +48,6 @@ export const typeDefs = `#graphql
     history(symbol: String!, mode: DataMode = MOCK, range: HistoryRange = MONTH): [PricePoint!]!
     candles(symbol: String!, range: HistoryRange = MONTH): [CandlePoint!]!
     news: [NewsItem!]!
+    realModeAvailable: Boolean!
   }
 `;
