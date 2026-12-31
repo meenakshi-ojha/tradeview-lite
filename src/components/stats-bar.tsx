@@ -19,14 +19,14 @@ function Stat({ label, children }: { label: string; children: React.ReactNode })
 
 export function StatsBar() {
   const watchlist = useAppStore((s) => s.watchlist);
-  const { mode: dataMode } = useDataMode();
+  const { mode: dataMode, checking } = useDataMode();
 
   // Same query + variables as WatchlistTable - Apollo dedupes this against
   // the already-active query rather than firing a second network request.
   const { data } = useQuery<{ quotes: Quote[] }, { symbols: string[]; mode: string }>(GET_QUOTES, {
     variables: { symbols: watchlist, mode: dataMode },
     pollInterval: dataMode === "REAL" ? 0 : 30000,
-    skip: watchlist.length === 0,
+    skip: watchlist.length === 0 || checking,
   });
 
   const quotes = (data?.quotes ?? []).filter((q) => q.price > 0);

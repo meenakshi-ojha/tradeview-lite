@@ -19,7 +19,8 @@ function tileColor(change: number) {
 }
 
 // 26 symbols with two double-size tiles fill the 8-column grid exactly.
-const LARGE = new Set(["AAPL", "NVDA"]);
+// The 21 with real prices fill it with one.
+const LARGE: Record<number, string[]> = { 26: ["AAPL", "NVDA"], 21: ["AAPL"] };
 
 function Heatmap({ quotes, count }: { quotes: Quote[]; count: number }) {
   const open = useSymbolDialog((s) => s.open);
@@ -27,7 +28,7 @@ function Heatmap({ quotes, count }: { quotes: Quote[]; count: number }) {
   return (
     <div className={cn("grid h-full auto-rows-[minmax(4.25rem,1fr)] grid-flow-dense grid-cols-4 gap-1", wide && "sm:grid-cols-8")}>
       {quotes.map((q) => {
-        const large = count === 26 && LARGE.has(q.symbol);
+        const large = LARGE[count]?.includes(q.symbol) ?? false;
         return (
           <button
             key={q.symbol}

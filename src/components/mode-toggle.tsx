@@ -57,7 +57,7 @@ export function ModeBanner() {
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2 text-sm sm:px-6">
         <span>
           {mode === "REAL"
-            ? "Real US stock prices from Financial Modeling Prep, refreshed about once an hour. Index charts and headlines stay simulated."
+            ? "Real US stock prices from Financial Modeling Prep, checked about once an hour. Index charts and headlines stay simulated."
             : "Real prices aren't connected on this site yet, so you're still seeing the simulated market."}
         </span>
         <button onClick={toggle} className="font-medium text-brand underline-offset-4 hover:underline">

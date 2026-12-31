@@ -36,10 +36,10 @@ const features = tableFeatures({
 
 const helper = createColumnHelper<typeof features, Quote>();
 
-function errorLabel(error: string | null) {
+function errorLabel(error: string | null, real: boolean) {
   switch (error) {
     case "UNKNOWN_SYMBOL":
-      return "Unknown symbol";
+      return real ? "Not on free plan" : "Unknown symbol";
     case "RATE_LIMITED":
       return "Limit reached";
     case "REAL_MODE_NOT_CONFIGURED":
@@ -53,7 +53,7 @@ function errorLabel(error: string | null) {
 
 export function WatchlistTable() {
   const watchlist = useAppStore((s) => s.watchlist);
-  const { mode: dataMode } = useDataMode();
+  const { mode: dataMode, checking } = useDataMode();
   const selectedSymbol = useAppStore((s) => s.selectedSymbol);
   const selectSymbol = useAppStore((s) => s.selectSymbol);
   const removeSymbol = useAppStore((s) => s.removeSymbol);
@@ -71,7 +71,7 @@ export function WatchlistTable() {
   const { data, loading, error } = useQuery<{ quotes: Quote[] }, { symbols: string[]; mode: string }>(GET_QUOTES, {
     variables: { symbols: watchlist, mode: dataMode },
     pollInterval: dataMode === "REAL" ? 0 : 30000,
-    skip: watchlist.length === 0,
+    skip: watchlist.length === 0 || checking,
     fetchPolicy: "cache-and-network",
     errorPolicy: "all",
   });
@@ -127,7 +127,7 @@ export function WatchlistTable() {
           const { price, error, stale } = row.original;
           // No price means the error is the whole story. With a price it's
           // only a note next to the last known change.
-          if (price === 0) return <Badge variant="secondary">{errorLabel(error) ?? "No price"}</Badge>;
+          if (price === 0) return <Badge variant="secondary">{errorLabel(error, dataMode === "REAL") ?? "No price"}</Badge>;
           return (
             <span className="flex flex-col items-end">
               <Change value={getValue()} />
@@ -155,7 +155,7 @@ export function WatchlistTable() {
         ),
       }),
     ]),
-    [removeSymbol]
+    [removeSymbol, dataMode]
   );
 
   const table = useTable({ features, columns, data: quotes, getRowId: (row) => row.symbol });
@@ -181,7 +181,7 @@ export function WatchlistTable() {
     );
   }
 
-  if (loading && quotes.length === 0) {
+  if ((loading || checking) && quotes.length === 0) {
     return (
       <div className="space-y-2">
         {watchlist.map((s) => (

@@ -36,6 +36,12 @@ export const SYMBOLS: SymbolInfo[] = [
 ];
 
 export const KNOWN_SYMBOLS = SYMBOLS.map((s) => s.symbol);
+
+// The free provider plan refuses these (HTTP 402, checked against the live API
+// in January 2027), so Real mode leaves them out instead of showing blanks and
+// spending a call on each.
+const NOT_IN_FREE_PLAN = new Set(["AVGO", "ORCL", "CRM", "MA", "LLY"]);
+export const REAL_MODE_SYMBOLS = KNOWN_SYMBOLS.filter((s) => !NOT_IN_FREE_PLAN.has(s));
 export const SECTORS = [...new Set(SYMBOLS.map((s) => s.sector))];
 
 export const INDEX_LABELS: Record<string, string> = {
