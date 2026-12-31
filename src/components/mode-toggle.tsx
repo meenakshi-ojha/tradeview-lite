@@ -39,7 +39,8 @@ export function ModeToggle({ compact = false }: { compact?: boolean }) {
       className="rounded-full"
     >
       <span className={cn("size-2 rounded-full", mode === "MOCK" ? "bg-primary" : "bg-up")} aria-hidden="true" />
-      {mode === "MOCK" ? "Mock" : "Real"}
+      {/* The narrowest phones keep just the dot; the button's label still says it. */}
+      <span className="max-[350px]:hidden">{mode === "MOCK" ? "Mock" : "Real"}</span>
       <span className="hidden sm:inline">data</span>
     </Button>
   );

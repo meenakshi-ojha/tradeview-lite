@@ -66,7 +66,7 @@ test.describe("Dashboard", () => {
 
   for (const path of ["/", "/markets", "/settings"]) {
     test(`${path} fits a phone screen without sideways scrolling`, async ({ page }) => {
-      await page.setViewportSize({ width: 360, height: 740 });
+      await page.setViewportSize({ width: 320, height: 740 });
       await page.goto(path);
       await page.waitForLoadState("networkidle");
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
