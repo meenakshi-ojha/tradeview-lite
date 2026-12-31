@@ -1,5 +1,7 @@
 # TradeView Lite
 
+**Live:** https://tradeview-lite.vercel.app
+
 A US stock dashboard: a personal watchlist, a market heatmap, and line and candlestick charts for companies listed on the NYSE and Nasdaq. It explores the newer end of the GraphQL/Next.js ecosystem and is built on top of real prior fintech-dashboard experience rather than an arbitrary CRUD tutorial app.
 
 ## Why this exists
