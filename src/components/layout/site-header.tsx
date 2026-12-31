@@ -24,7 +24,7 @@ export function SiteHeader() {
             TradeView <span className="text-brand">Lite</span>
           </span>
         </Link>
-        <nav aria-label="Main" className="flex h-full items-center">
+        <nav aria-label="Main" className="flex h-full items-center gap-0.5 sm:gap-0">
           {NAV.map(({ href, label }) => {
             const active = pathname === href;
             return (
@@ -33,7 +33,7 @@ export function SiteHeader() {
                 href={href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex h-full items-center border-b-2 border-transparent px-1.5 pt-0.5 text-sm transition-colors sm:px-3",
+                  "flex h-full items-center border-b-2 border-transparent px-1 pt-0.5 text-[13px] transition-colors sm:px-3 sm:text-sm",
                   active ? "border-primary font-medium text-foreground" : "text-muted-foreground hover:text-foreground"
                 )}
               >
