@@ -4,6 +4,7 @@ import { Check, Plus } from "lucide-react";
 import { SymbolChart } from "@/components/chart/symbol-chart";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useDataMode } from "@/hooks/use-data-mode";
 import { useAppStore } from "@/lib/store/app-store";
 import { useSymbolDialog } from "@/lib/store/symbol-dialog-store";
 import { INDEX_LABELS, symbolName } from "@/lib/symbols";
@@ -11,7 +12,7 @@ import { INDEX_LABELS, symbolName } from "@/lib/symbols";
 export function SymbolDetailDialog() {
   const symbol = useSymbolDialog((s) => s.symbol);
   const close = useSymbolDialog((s) => s.close);
-  const dataMode = useAppStore((s) => s.dataMode);
+  const { mode: dataMode } = useDataMode();
   const watchlist = useAppStore((s) => s.watchlist);
   const addSymbol = useAppStore((s) => s.addSymbol);
 

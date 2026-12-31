@@ -3,6 +3,7 @@
 import { useQuery } from "@apollo/client/react";
 import { Change } from "@/components/change";
 import { GET_QUOTES } from "@/lib/graphql/queries";
+import { useDataMode } from "@/hooks/use-data-mode";
 import { useAppStore } from "@/lib/store/app-store";
 
 type Quote = { symbol: string; price: number; changePercent: number };
@@ -18,7 +19,7 @@ function Stat({ label, children }: { label: string; children: React.ReactNode })
 
 export function StatsBar() {
   const watchlist = useAppStore((s) => s.watchlist);
-  const dataMode = useAppStore((s) => s.dataMode);
+  const { mode: dataMode } = useDataMode();
 
   // Same query + variables as WatchlistTable - Apollo dedupes this against
   // the already-active query rather than firing a second network request.

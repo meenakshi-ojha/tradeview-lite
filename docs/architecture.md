@@ -48,12 +48,12 @@ Next's Data Cache.
 
 - **Schema** (`src/lib/graphql/schema.ts`): `DataMode` (`MOCK`/`REAL`) and `HistoryRange` (`DAY`/`WEEK`/`MONTH`/`QUARTER`/`YEAR`) enums; `quotes`, `history`, `candles` (mock-only), `news` (mock-only) and `realModeAvailable` queries. The client batches queries that start together into one HTTP request.
 - **Mock source** (`src/lib/data-source.ts`): every number comes from one function, `priceAt(symbol, time)`: layered smooth noise with a shared market component, so the quote, line, candles and 24h change agree and a refresh shows the same market. No network. Simulates unknown-symbol and rate-limited states so the UI's error paths have something real to render against.
-- **Real source** (`src/lib/real-data-source.ts`): Financial Modeling Prep REST API, one call per symbol (the free tier has no batch-quote endpoint). Each fetch uses `cache: "force-cache"` + `next: { revalidate }` (30 min for quotes, 12 h for history) and an 8s timeout (`AbortSignal.timeout`). Per-symbol errors map cleanly: HTTP 402 → `UNKNOWN_SYMBOL`, 429 → `RATE_LIMITED` (stale flag set), network/timeout → `FETCH_FAILED`.
+- **Real source** (`src/lib/real-data-source.ts`): Financial Modeling Prep REST API, one call per symbol (the free tier has no batch-quote endpoint). Each fetch uses `cache: "force-cache"` + `next: { revalidate }` (1 h for quotes, 12 h for history) and an 8s timeout (`AbortSignal.timeout`). Per-symbol errors map cleanly: HTTP 402 → `UNKNOWN_SYMBOL`, 429 → `RATE_LIMITED` (stale flag set), network/timeout → `FETCH_FAILED`.
 
 ## Two data modes
 
 - **MOCK** (default everywhere): free, local, polls every 30s for a live-feeling demo.
-- **REAL**: Financial Modeling Prep, free tier (250 calls/day). Client-side polling is disabled entirely in REAL mode — it fetches once per toggle or watchlist change instead of continuously, since there's no batch endpoint to amortize the cost of N tracked symbols. The ticker, heatmap and Markets page cover 8 symbols instead of 26 in REAL mode, for the same reason. The index chart and candlestick charts stay MOCK-only regardless of the toggle: FMP's free tier doesn't serve the plain index tickers this app uses internally, and its `historical-price-eod/light` endpoint has no OHLC data to build real candles from.
+- **REAL**: Financial Modeling Prep, free tier (250 calls/day). Client-side polling is disabled entirely in REAL mode — it fetches once per toggle or watchlist change instead of continuously, since there's no batch endpoint to amortize the cost of N tracked symbols. If the server has no key, the page stays on simulated prices and says so. The index chart and candlestick charts stay MOCK-only regardless of the toggle: FMP's free tier doesn't serve the plain index tickers this app uses internally, and its `historical-price-eod/light` endpoint has no OHLC data to build real candles from.
 
 ## Testing & CI
 

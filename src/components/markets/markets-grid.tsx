@@ -81,7 +81,7 @@ function MarketCard({ info, quote, mode }: { info: SymbolInfo; quote: Quote; mod
 const ALL = "All";
 
 export function MarketsGrid() {
-  const { quotes, symbols, mode, loading, error } = useMarketQuotes();
+  const { quotes, mode, loading, error } = useMarketQuotes();
   const [search, setSearch] = useState("");
   const [sector, setSector] = useState<string>(ALL);
 
@@ -89,7 +89,6 @@ export function MarketsGrid() {
   const bySymbol = new Map(quotes.map((q) => [q.symbol, q]));
   const visible = SYMBOLS.filter(
     (s) =>
-      symbols.includes(s.symbol) &&
       (sector === ALL || s.sector === sector) &&
       (!term || s.symbol.toLowerCase().includes(term) || s.name.toLowerCase().includes(term))
   );

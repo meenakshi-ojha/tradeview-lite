@@ -21,12 +21,13 @@ function tileColor(change: number) {
 // 26 symbols with two double-size tiles fill the 8-column grid exactly.
 const LARGE = new Set(["AAPL", "NVDA"]);
 
-function Heatmap({ quotes, wide }: { quotes: Quote[]; wide: boolean }) {
+function Heatmap({ quotes, count }: { quotes: Quote[]; count: number }) {
   const open = useSymbolDialog((s) => s.open);
+  const wide = count >= 16;
   return (
     <div className={cn("grid h-full auto-rows-[minmax(4.25rem,1fr)] grid-flow-dense grid-cols-4 gap-1", wide && "sm:grid-cols-8")}>
       {quotes.map((q) => {
-        const large = wide && LARGE.has(q.symbol);
+        const large = count === 26 && LARGE.has(q.symbol);
         return (
           <button
             key={q.symbol}
@@ -121,7 +122,7 @@ export function MarketToday() {
         <Skeleton className="h-80 w-full" />
       ) : priced.length > 0 ? (
         <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
-          <Heatmap quotes={priced} wide={priced.length === 26} />
+          <Heatmap quotes={priced} count={priced.length} />
           <Movers quotes={priced} />
         </div>
       ) : null}

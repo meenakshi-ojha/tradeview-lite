@@ -18,6 +18,7 @@ import type { Quote } from "@/hooks/use-market-quotes";
 import { formatPrice, relativeTime } from "@/lib/format";
 import { symbolName } from "@/lib/symbols";
 import { GET_QUOTES } from "@/lib/graphql/queries";
+import { useDataMode } from "@/hooks/use-data-mode";
 import { useAppStore } from "@/lib/store/app-store";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -52,7 +53,7 @@ function errorLabel(error: string | null) {
 
 export function WatchlistTable() {
   const watchlist = useAppStore((s) => s.watchlist);
-  const dataMode = useAppStore((s) => s.dataMode);
+  const { mode: dataMode } = useDataMode();
   const selectedSymbol = useAppStore((s) => s.selectedSymbol);
   const selectSymbol = useAppStore((s) => s.selectSymbol);
   const removeSymbol = useAppStore((s) => s.removeSymbol);

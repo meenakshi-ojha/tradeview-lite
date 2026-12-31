@@ -30,7 +30,7 @@ import type { RawQuote, RawPricePoint } from "@/lib/data-source";
 // incrementing once repeat calls land inside the revalidate window).
 //
 // With no batch endpoint, N symbols = N provider calls per revalidate
-// window, so the window matters: 30 min (quotes) / 12 h (history). REAL
+// window, so the window matters: 1 h (quotes) / 12 h (history). REAL
 // mode's client poll is also disabled entirely (see watchlist-table.tsx /
 // stats-bar.tsx / markets-grid.tsx) — otherwise a handful of symbols
 // polling every 30s would burn the 250/day quota within an hour even with
@@ -90,7 +90,7 @@ function errorQuote(symbol: string, error: string, stale = false): RawQuote {
 
 async function fetchOneQuote(symbol: string, apiKey: string): Promise<RawQuote> {
   try {
-    // 30 minutes: on a public site every visitor shares the same 250 calls a
+    // One hour: on a public site every visitor shares the same 250 calls a
     // day, so one visitor's fetch has to serve everyone who comes after.
     // Earlier reasoning for 120s, not 30-60s: with no client polling in REAL mode (see
     // watchlist-table.tsx), the only user-visible cost of a longer window
@@ -100,7 +100,7 @@ async function fetchOneQuote(symbol: string, apiKey: string): Promise<RawQuote> 
       `${FMP_BASE}/quote?symbol=${encodeURIComponent(symbol)}`,
       // No timeout meant a hung FMP request hung the whole GraphQL
       // resolver indefinitely - 8s is generous for a single-symbol call.
-      { headers: { apikey: apiKey }, cache: "force-cache", next: { revalidate: 1800 }, signal: AbortSignal.timeout(8000) },
+      { headers: { apikey: apiKey }, cache: "force-cache", next: { revalidate: 3600 }, signal: AbortSignal.timeout(8000) },
       "quote",
       symbol
     );

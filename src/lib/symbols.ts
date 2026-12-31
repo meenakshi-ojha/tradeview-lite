@@ -6,8 +6,6 @@ export type Sector = "Technology" | "Communication" | "Consumer" | "Financials" 
 
 export type SymbolInfo = { symbol: string; name: string; sector: Sector };
 
-// The first eight double as the REAL-mode list on the Markets page: the free
-// provider tier has no batch endpoint, so every extra symbol is another call.
 export const SYMBOLS: SymbolInfo[] = [
   { symbol: "AAPL", name: "Apple", sector: "Technology" },
   { symbol: "MSFT", name: "Microsoft", sector: "Technology" },
@@ -38,7 +36,6 @@ export const SYMBOLS: SymbolInfo[] = [
 ];
 
 export const KNOWN_SYMBOLS = SYMBOLS.map((s) => s.symbol);
-export const REAL_MODE_SYMBOLS = KNOWN_SYMBOLS.slice(0, 8);
 export const SECTORS = [...new Set(SYMBOLS.map((s) => s.sector))];
 
 export const INDEX_LABELS: Record<string, string> = {

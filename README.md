@@ -20,7 +20,7 @@ Full design reasoning, including the cross-review rounds and the fixes that came
 
 The app has a **Mock mode** (default, always safe) and a **Real mode** (Financial Modeling Prep, free tier: 250 calls/day). Mock is the default everywhere specifically so local development and demos never burn the real quota by accident. Toggle in the site header or in Settings. Mock prices come from one deterministic function of symbol and time, so quotes, charts, candles and the 24h change always agree.
 
-FMP's free tier has no batch-quote endpoint (verified directly against the live API — it's paid-plan-only), so Real mode is one API call per symbol, and client-side polling is disabled entirely in Real mode to protect the 250/day quota: it fetches once per toggle or watchlist change instead of continuously polling like Mock mode does. Provider responses are cached on the server (30 minutes for quotes, 12 hours for history) so all visitors share one set of calls. Without a key, Real mode says so and offers the way back to Mock.
+FMP's free tier has no batch-quote endpoint (verified directly against the live API — it's paid-plan-only), so Real mode is one API call per symbol, and client-side polling is disabled entirely in Real mode to protect the 250/day quota: it fetches once per toggle or watchlist change instead of continuously polling like Mock mode does. Provider responses are cached on the server (1 hour for quotes, 12 hours for history) so all visitors share one set of calls. Without a key, the site says Real prices aren't connected and keeps showing the simulated market.
 
 ## AI-assisted development
 

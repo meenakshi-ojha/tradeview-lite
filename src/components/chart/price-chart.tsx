@@ -2,12 +2,13 @@
 
 import { SymbolChart } from "@/components/chart/symbol-chart";
 import { Card, CardContent } from "@/components/ui/card";
+import { useDataMode } from "@/hooks/use-data-mode";
 import { useAppStore } from "@/lib/store/app-store";
 import { symbolName } from "@/lib/symbols";
 
 export function PriceChart() {
   const symbol = useAppStore((s) => s.selectedSymbol);
-  const mode = useAppStore((s) => s.dataMode);
+  const { mode } = useDataMode();
 
   if (!symbol) {
     return (

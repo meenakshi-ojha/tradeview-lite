@@ -21,13 +21,18 @@ test.describe("Settings page", () => {
     await expect(page.getByText(/Currently tracking 3 symbols: AAPL, MSFT, NVDA/)).toBeVisible();
   });
 
-  // No provider key in this suite, so Real mode has to explain itself and
-  // offer the way back rather than just showing empty prices.
-  test("Real mode without a provider key says so and can be switched back", async ({ page }) => {
+  // No provider key in this suite, so picking Real has to explain itself and keep
+  // the simulated market on screen rather than showing empty prices.
+  test("Real mode without a provider key says so and keeps the page full", async ({ page }) => {
     await page.goto("/settings");
     await page.getByRole("button", { name: "Switch to Real", exact: true }).click();
-    await expect(page.getByText(/doesn't have one yet/)).toBeVisible();
-    await page.getByRole("button", { name: "Back to mock data" }).click();
-    await expect(page.getByRole("heading", { name: "Prices: Mock" })).toBeVisible();
+    await expect(page.getByText(/aren't connected on this site yet/)).toBeVisible();
+
+    await page.goto("/markets");
+    await expect(page.getByText(/aren't connected on this site yet/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Open AAPL chart" })).toContainText("$");
+
+    await page.getByRole("button", { name: "Got it" }).click();
+    await expect(page.getByText(/aren't connected on this site yet/)).not.toBeVisible();
   });
 });

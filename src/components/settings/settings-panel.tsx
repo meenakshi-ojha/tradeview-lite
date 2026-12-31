@@ -2,6 +2,7 @@
 
 import { ModeToggle } from "@/components/mode-toggle";
 import { Button } from "@/components/ui/button";
+import { useDataMode } from "@/hooks/use-data-mode";
 import { useAppStore } from "@/lib/store/app-store";
 
 function Row({ title, children, action }: { title: string; children: React.ReactNode; action: React.ReactNode }) {
@@ -18,7 +19,7 @@ function Row({ title, children, action }: { title: string; children: React.React
 
 export function SettingsPanel() {
   const watchlist = useAppStore((s) => s.watchlist);
-  const dataMode = useAppStore((s) => s.dataMode);
+  const { mode: dataMode } = useDataMode();
   const resetWatchlist = useAppStore((s) => s.resetWatchlist);
 
   return (
@@ -26,7 +27,7 @@ export function SettingsPanel() {
       <Row title={`Prices: ${dataMode === "MOCK" ? "Mock" : "Real"}`} action={<ModeToggle />}>
         Mock mode is the default and simulates the US market, so there is always something to explore. Real mode shows
         US-listed stocks from Financial Modeling Prep. Its free plan allows 250 lookups a day, so prices refresh about
-        every 30 minutes and can run out until the next day.
+        once an hour and can run out until the next day.
       </Row>
       <Row
         title="Watchlist"
